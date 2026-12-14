@@ -1,0 +1,45 @@
+package main
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+)
+
+func capture(t *testing.T, f func() int) (string, int) {
+	t.Helper()
+	r, w, _ := os.Pipe()
+	old := os.Stdout
+	os.Stdout = w
+	code := f()
+	w.Close()
+	os.Stdout = old
+	b, _ := io.ReadAll(r)
+	return string(b), code
+}
+
+func TestAsk(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"proposals\":[{\"cmd\":\"git diff develop...HEAD\"}]}"}}]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("AISHA_BASE_URL", srv.URL)
+	t.Setenv("AISHA_API_KEY", "k")
+	out, code := capture(t, func() int { return run([]string{"ask", "diff", "vs", "develop"}) })
+	if code != 0 || out != "git diff develop...HEAD\n" {
+		t.Fatalf("code=%d out=%q", code, out)
+	}
+}
+
+func TestInitZsh(t *testing.T) {
+	out, code := capture(t, func() int { return run([]string{"init", "zsh"}) })
+	if code != 0 || !strings.Contains(out, "print -z") {
+		t.Fatalf("code=%d out=%q", code, out)
+	}
+	if _, code := capture(t, func() int { return run([]string{"init", "tcsh"}) }); code != exitUsage {
+		t.Fatalf("want usage error, got %d", code)
+	}
+}

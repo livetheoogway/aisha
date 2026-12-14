@@ -1,0 +1,27 @@
+# Build output
+/bin/
+/dist/
+/aisha
+*.exe
+*.test
+*.out
+coverage.*
+
+# Go
+/vendor/
+go.work
+go.work.sum
+
+# Local planning / handoff (never commit)
+/plans/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Env / secrets
+.env
+.env.*
+*.key

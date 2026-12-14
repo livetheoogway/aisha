@@ -22,9 +22,51 @@ $ ai show me the diff from this branch to develop
 - **Bring your own brain.** Use direct providers (OpenAI, Anthropic, Ollama),
   headless `opencode serve`, or any ACP-compatible agent.
 
+## Install
+
+Requires Go 1.24+ and zsh (bash/fish coming).
+
+```sh
+go install github.com/tushar-naik/aisha/cmd/aisha@latest
+echo 'eval "$(aisha init zsh)"' >> ~/.zshrc
+echo 'export AISHA_API_KEY=sk-...' >> ~/.zshrc   # or OPENAI_API_KEY
+exec zsh
+```
+
+## Use
+
+```sh
+ai list files sorted by size      # command lands in your prompt
+```
+
+Or type a request and press **Ctrl+Space** to replace it with a command.
+Esc / Ctrl+C cancels.
+
+## Configure
+
+| Env | Default |
+|---|---|
+| `AISHA_API_KEY` | `$OPENAI_API_KEY` |
+| `AISHA_BASE_URL` | `https://api.openai.com/v1` |
+| `AISHA_MODEL` | `gpt-4.1-mini` |
+| `AISHA_HOTKEY` | `^ ` (Ctrl+Space), set before `eval` |
+| `AISHA_NO_ANIM`, `NO_COLOR` | unset |
+
+Any OpenAI-compatible endpoint works. Local Ollama, no key:
+
+```sh
+export AISHA_BASE_URL=http://localhost:11434/v1 AISHA_MODEL=qwen2.5-coder
+```
+
+## Develop
+
+```sh
+make build test lint
+```
+
 ## Status
 
-Early development. Nothing to install yet.
+Early development: zsh, single-shot fast path.
 
 ## License
 

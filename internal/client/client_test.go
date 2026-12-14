@@ -123,3 +123,29 @@ func TestVersionMismatchStopsDaemon(t *testing.T) {
 }
 
 func contains(s, sub string) bool { return strings.Contains(s, sub) }
+
+func BenchmarkPingRoundTrip(b *testing.B) {
+	dir := b.TempDir()
+	for _, e := range []string{"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"} {
+		b.Setenv(e, dir)
+	}
+	b.Setenv("AISHA_SOCKET", filepath.Join(dir, "s.sock"))
+	s := daemon.New(config.Default(), log.New(io.Discard, "", 0))
+	defer s.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- s.Serve(ctx, config.Socket()) }()
+	defer func() { cancel(); <-done }()
+	for i := 0; i < 200; i++ {
+		if _, err := Request(ipc.Msg{Type: ipc.TypePing}); err == nil {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := Request(ipc.Msg{Type: ipc.TypePing}); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

@@ -42,7 +42,7 @@ type Server struct {
 // New opens the history store and returns a Server.
 func New(cfg config.Config, logger *log.Logger) *Server {
 	s := &Server{Config: cfg, Log: logger, lastSeen: time.Now()}
-	if st, err := history.Open(filepath.Join(config.DataDir(), "history.db")); err == nil {
+	if st, err := history.Open(filepath.Join(config.DataDir(), "history.jsonl")); err == nil {
 		s.Store = st
 	} else {
 		logger.Printf("history disabled: %v", err)

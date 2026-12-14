@@ -1,15 +1,20 @@
-// Package history stores executed shell commands in SQLite.
+// Package history stores executed shell commands in an append-only
+// NDJSON log, indexed in memory by the daemon.
 package history
 
 import (
+	"bufio"
+	"bytes"
 	"context"
-	"database/sql"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
-
-	_ "modernc.org/sqlite" // driver
 )
+
+// MaxEntries bounds the log; older entries are compacted away.
+const MaxEntries = 50000
 
 // Entry is one executed command.
 type Entry struct {
@@ -20,78 +25,115 @@ type Entry struct {
 	TS      time.Time `json:"ts"`
 }
 
-// Store is a history database.
-type Store struct{ db *sql.DB }
+// Store is a history log.
+type Store struct {
+	mu      sync.Mutex
+	path    string
+	f       *os.File
+	entries []Entry
+}
 
-const schema = `
-CREATE TABLE IF NOT EXISTS commands (
-  id      INTEGER PRIMARY KEY,
-  ts      INTEGER NOT NULL,
-  session TEXT NOT NULL,
-  cwd     TEXT NOT NULL,
-  cmd     TEXT NOT NULL,
-  exit    INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS commands_session ON commands(session, id);`
-
-// Open opens (creating if needed) the database at path.
+// Open loads (creating if needed) the log at path.
 func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(1000)")
+	s := &Store{path: path}
+	if b, err := os.ReadFile(path); err == nil {
+		sc := bufio.NewScanner(bytes.NewReader(b))
+		sc.Buffer(make([]byte, 64<<10), 1<<20)
+		for sc.Scan() {
+			var e Entry
+			if json.Unmarshal(sc.Bytes(), &e) == nil && e.Cmd != "" {
+				s.entries = append(s.entries, e)
+			}
+		}
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
+	if len(s.entries) > MaxEntries {
+		if err := s.compact(); err != nil {
+			return nil, err
+		}
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
-		db.Close()
-		return nil, err
-	}
-	_ = os.Chmod(path, 0o600)
-	return &Store{db: db}, nil
+	s.f = f
+	return s, nil
 }
 
-// Close closes the database.
-func (s *Store) Close() error { return s.db.Close() }
+// Close closes the log.
+func (s *Store) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.f.Close()
+}
 
-// Add records an entry.
-func (s *Store) Add(ctx context.Context, e Entry) error {
+// Add appends an entry.
+func (s *Store) Add(_ context.Context, e Entry) error {
 	if e.TS.IsZero() {
 		e.TS = time.Now()
 	}
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO commands(ts, session, cwd, cmd, exit) VALUES (?, ?, ?, ?, ?)`,
-		e.TS.Unix(), e.Session, e.Cwd, e.Cmd, e.Exit)
+	b, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := s.f.Write(append(b, '\n')); err != nil {
+		return err
+	}
+	s.entries = append(s.entries, e)
+	if len(s.entries) > MaxEntries*2 {
+		_ = s.f.Close()
+		if err := s.compact(); err != nil {
+			return err
+		}
+		s.f, err = os.OpenFile(s.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	}
 	return err
 }
 
 // Recent returns up to n latest entries for session, oldest first.
 // Falls back to all sessions when session has none.
-func (s *Store) Recent(ctx context.Context, session string, n int) ([]Entry, error) {
-	out, err := s.query(ctx, `WHERE session = ?`, session, n)
-	if err != nil || len(out) > 0 {
-		return out, err
+func (s *Store) Recent(_ context.Context, session string, n int) ([]Entry, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.last(n, func(e Entry) bool { return e.Session == session })
+	if len(out) == 0 {
+		out = s.last(n, func(Entry) bool { return true })
 	}
-	return s.query(ctx, `WHERE ? IS NOT NULL`, session, n)
+	return out, nil
 }
 
-func (s *Store) query(ctx context.Context, where, arg string, n int) ([]Entry, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT ts, session, cwd, cmd, exit FROM commands `+where+` ORDER BY id DESC LIMIT ?`, arg, n)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
+func (s *Store) last(n int, keep func(Entry) bool) []Entry {
 	var out []Entry
-	for rows.Next() {
-		var e Entry
-		var ts int64
-		if err := rows.Scan(&ts, &e.Session, &e.Cwd, &e.Cmd, &e.Exit); err != nil {
-			return nil, err
+	for i := len(s.entries) - 1; i >= 0 && len(out) < n; i-- {
+		if keep(s.entries[i]) {
+			out = append(out, s.entries[i])
 		}
-		e.TS = time.Unix(ts, 0)
-		out = append([]Entry{e}, out...)
 	}
-	return out, rows.Err()
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+// compact rewrites the log with the newest MaxEntries entries.
+func (s *Store) compact() error {
+	s.entries = append([]Entry(nil), s.entries[len(s.entries)-min(len(s.entries), MaxEntries):]...)
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	for _, e := range s.entries {
+		if err := enc.Encode(e); err != nil {
+			return err
+		}
+	}
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, buf.Bytes(), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.path)
 }

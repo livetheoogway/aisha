@@ -8,7 +8,7 @@ import (
 
 func TestRecent(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(filepath.Join(t.TempDir(), "h.db"))
+	s, err := Open(filepath.Join(t.TempDir(), "h.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,5 +42,31 @@ func TestRecent(t *testing.T) {
 		if len(cmds) != len(tt.want) || (len(cmds) > 0 && cmds[0] != tt.want[0]) {
 			t.Errorf("%s: got %v want %v", tt.session, cmds, tt.want)
 		}
+	}
+}
+
+func TestPersistAndCompact(t *testing.T) {
+	ctx := context.Background()
+	p := filepath.Join(t.TempDir(), "h.jsonl")
+	s, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < MaxEntries+10; i++ {
+		_ = s.Add(ctx, Entry{Cmd: "c", Session: "s"})
+	}
+	_ = s.Add(ctx, Entry{Cmd: "last", Session: "s"})
+	s.Close()
+
+	s, err = Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if len(s.entries) != MaxEntries {
+		t.Fatalf("not compacted: %d", len(s.entries))
+	}
+	if got, _ := s.Recent(ctx, "s", 1); got[0].Cmd != "last" {
+		t.Fatalf("got %+v", got)
 	}
 }

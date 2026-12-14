@@ -1,13 +1,1 @@
-total 48
--rw-r--r--@ 1 tushar.naik  staff  3559 14 Dec 13:02 AGENTS.md
--rw-r--r--@ 1 tushar.naik  staff  1123 14 Dec 13:02 README.md
--rw-r--r--@ 1 tushar.naik  staff  1068 14 Dec 13:02 LICENSE
--rw-r--r--@ 1 tushar.naik  staff   308 14 Dec 13:09 go.sum
-drwxr-xr-x@ 9 tushar.naik  staff   288 14 Dec 13:04 plans
--rw-r--r--@ 1 tushar.naik  staff   271 14 Dec 13:06 Makefile
-drwxr-xr-x@ 4 tushar.naik  staff   128 14 Dec 13:06 internal
-drwxr-xr-x@ 4 tushar.naik  staff   128 14 Dec 13:08 shell
--rw-r--r--@ 1 tushar.naik  staff   126 14 Dec 13:09 go.mod
-drwxr-xr-x@ 3 tushar.naik  staff    96 14 Dec 13:09 bin
-drwxr-xr-x@ 3 tushar.naik  staff    96 14 Dec 13:06 cmd
--rw-r--r--@ 1 tushar.naik  staff     0 14 Dec 13:11 xit
+lrwxr-xr-x@ 1 root  wheel  11 22 Oct 16:08 /tmp -> private/tmp

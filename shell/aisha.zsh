@@ -26,14 +26,14 @@ zle -N _aisha_widget
 bindkey "${AISHA_HOTKEY:-^ }" _aisha_widget
 
 # History hook: fire-and-forget to the daemon via zsocket (no fork).
-# Skips commands with a leading space or matching HISTORY_IGNORE.
+# Skips `ai …`, commands with a leading space, and HISTORY_IGNORE matches.
 if zmodload zsh/net/socket 2>/dev/null; then
   typeset -g _aisha_last=
   _aisha_preexec() { _aisha_last=$1 }
   _aisha_precmd() {
     local ex=$? c=$_aisha_last
     _aisha_last=
-    [[ -z $c || $c == ' '* ]] && return
+    [[ -z $c || $c == ' '* || $c == (ai|_aisha_ai)(| *) ]] && return
     [[ -n $HISTORY_IGNORE && $c == ${~HISTORY_IGNORE} ]] && return
     if ! zsocket $_AISHA_SOCK 2>/dev/null; then
       command aisha daemon >/dev/null 2>&1 &!

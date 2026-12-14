@@ -1,0 +1,125 @@
+package client
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log"
+	"net"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tushar-naik/aisha/internal/backend"
+	"github.com/tushar-naik/aisha/internal/config"
+	"github.com/tushar-naik/aisha/internal/daemon"
+	"github.com/tushar-naik/aisha/internal/ipc"
+)
+
+type fakeBackend struct {
+	delay time.Duration
+	got   chan backend.Request
+}
+
+func (f *fakeBackend) Complete(ctx context.Context, req backend.Request) (*backend.Result, error) {
+	if f.got != nil {
+		f.got <- req
+	}
+	select {
+	case <-time.After(f.delay):
+		return &backend.Result{Proposals: []backend.Proposal{{Cmd: "git diff develop...HEAD"}}}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func startDaemon(t *testing.T, be backend.Backend) (*daemon.Server, context.CancelFunc, chan error) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, e := range []string{"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(e, dir)
+	}
+	t.Setenv("AISHA_SOCKET", filepath.Join(dir, "s.sock"))
+	t.Setenv("AISHA_NO_DAEMON", "")
+	s := daemon.New(config.Default(), log.New(io.Discard, "", 0))
+	s.Backend = be
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- s.Serve(ctx, config.Socket()) }()
+	for i := 0; i < 200; i++ {
+		if c, err := net.Dial("unix", config.Socket()); err == nil {
+			c.Close()
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Cleanup(func() {
+		cancel()
+		<-done
+		s.Close()
+	})
+	return s, cancel, done
+}
+
+func TestAskViaDaemon(t *testing.T) {
+	be := &fakeBackend{got: make(chan backend.Request, 1)}
+	s, _, _ := startDaemon(t, be)
+
+	rec, _ := Connect(false)
+	_ = ipc.NewEncoder(rec).Send(ipc.Msg{Type: ipc.TypeRecord, Cmd: "export X_TOKEN=abc", Session: "s1"})
+	rec.Close()
+	for i := 0; i < 100; i++ {
+		if es, _ := s.Store.Recent(context.Background(), "s1", 1); len(es) == 1 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	var statuses []string
+	cmds, err := Ask(context.Background(), ipc.Msg{Query: "diff", Session: "s1", Cwd: t.TempDir()},
+		func(s string) { statuses = append(statuses, s) })
+	if err != nil || len(cmds) != 1 || cmds[0].Cmd != "git diff develop...HEAD" {
+		t.Fatalf("cmds=%v err=%v", cmds, err)
+	}
+	if len(statuses) < 2 {
+		t.Errorf("statuses %v", statuses)
+	}
+	req := <-be.got
+	if want := "[0] export X_TOKEN=‹redacted›"; !contains(req.Context, want) {
+		t.Errorf("context missing %q:\n%s", want, req.Context)
+	}
+}
+
+func TestAskCancel(t *testing.T) {
+	startDaemon(t, &fakeBackend{delay: 10 * time.Second})
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := Ask(ctx, ipc.Msg{Query: "x"}, func(string) {})
+	if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
+		t.Fatalf("err=%v after %s", err, time.Since(start))
+	}
+}
+
+func TestVersionMismatchStopsDaemon(t *testing.T) {
+	_, _, done := startDaemon(t, &fakeBackend{})
+	c, err := Connect(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = ipc.NewEncoder(c).Send(ipc.Msg{Type: ipc.TypeAsk, Version: "old"})
+	r, _ := ipc.NewDecoder(c).Next()
+	c.Close()
+	if r.Message != ipc.ErrVersionMismatch {
+		t.Fatalf("got %+v", r)
+	}
+	select {
+	case err := <-done:
+		done <- err // let cleanup drain
+	case <-time.After(2 * time.Second):
+		t.Fatal("daemon did not exit")
+	}
+}
+
+func contains(s, sub string) bool { return strings.Contains(s, sub) }

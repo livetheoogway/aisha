@@ -11,19 +11,22 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
+	"time"
 
-	"github.com/tushar-naik/aisha/internal/backend"
+	"github.com/tushar-naik/aisha/internal/client"
+	"github.com/tushar-naik/aisha/internal/ipc"
 	"github.com/tushar-naik/aisha/internal/tty"
+	"github.com/tushar-naik/aisha/internal/version"
 	"github.com/tushar-naik/aisha/shell"
 )
-
-var version = "dev"
 
 const (
 	exitOK     = 0
 	exitErr    = 1
 	exitUsage  = 2
 	exitCancel = 130
+
+	askTimeout = 45 * time.Second
 )
 
 func main() {
@@ -40,8 +43,12 @@ func run(args []string) int {
 		return ask(args[1:])
 	case "init":
 		return initShell(args[1:])
+	case "daemon":
+		return daemonCmd(args[1:])
+	case "setup":
+		return setup()
 	case "version", "--version", "-v":
-		fmt.Println(version)
+		fmt.Println(version.Version)
 		return exitOK
 	case "help", "--help", "-h":
 		usage()
@@ -55,14 +62,13 @@ func run(args []string) int {
 func usage() {
 	fmt.Fprint(os.Stderr, `usage: aisha <command>
 
-  ask <text>    print a shell command for <text>
-  init <shell>  print shell integration (zsh)
-  version       print version
+  setup                      configure provider, key and shell
+  ask <text>                 print a shell command for <text>
+  init <shell>               print shell integration (zsh)
+  daemon [run|stop|status]   manage the background daemon
+  version                    print version
 
-env:
-  AISHA_API_KEY   API key (falls back to OPENAI_API_KEY)
-  AISHA_BASE_URL  OpenAI-compatible endpoint (default https://api.openai.com/v1)
-  AISHA_MODEL     model (default gpt-4.1-mini)
+env overrides: AISHA_API_KEY, AISHA_BASE_URL, AISHA_MODEL, AISHA_NO_ANIM, NO_COLOR
 `)
 }
 
@@ -93,13 +99,7 @@ func ask(args []string) int {
 		return exitUsage
 	}
 
-	be, err := newBackend()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "aisha:", err)
-		return exitErr
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
 	defer cancel()
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
@@ -112,47 +112,26 @@ func ask(args []string) int {
 	defer ui.Close()
 
 	cwd, _ := os.Getwd()
-	res, err := be.Complete(ctx, backend.Request{
+	cmds, err := client.Ask(ctx, ipc.Msg{
 		Query: query, Shell: *sh, OS: runtime.GOOS, Cwd: cwd, Buffer: *buf,
-	})
+		Term: os.Getenv("TERM"), Path: os.Getenv("PATH"), Session: os.Getenv("AISHA_SESSION"),
+	}, ui.Status)
 	ui.Close()
-	if ctx.Err() != nil {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		ui.Errorf("timed out")
+		return exitErr
+	case ctx.Err() != nil:
 		return exitCancel
-	}
-	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) {
-			err = errors.New("timed out")
-		}
+	case err != nil:
 		ui.Errorf("%v", err)
 		return exitErr
+	case len(cmds) == 0:
+		ui.Errorf("no command proposed")
+		return exitErr
 	}
-	fmt.Println(res.Proposals[0].Cmd)
+	fmt.Println(cmds[0].Cmd)
 	return exitOK
-}
-
-func newBackend() (backend.Backend, error) {
-	key := firstEnv("AISHA_API_KEY", "OPENAI_API_KEY")
-	base := firstEnv("AISHA_BASE_URL")
-	if base == "" {
-		base = "https://api.openai.com/v1"
-	}
-	model := firstEnv("AISHA_MODEL")
-	if model == "" {
-		model = "gpt-4.1-mini"
-	}
-	if key == "" && strings.Contains(base, "api.openai.com") {
-		return nil, errors.New("set AISHA_API_KEY (or OPENAI_API_KEY)")
-	}
-	return &backend.OpenAI{BaseURL: base, APIKey: key, Model: model}, nil
-}
-
-func firstEnv(names ...string) string {
-	for _, n := range names {
-		if v := os.Getenv(n); v != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 func shellName() string {

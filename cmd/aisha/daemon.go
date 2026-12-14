@@ -1,0 +1,62 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/tushar-naik/aisha/internal/client"
+	"github.com/tushar-naik/aisha/internal/config"
+	"github.com/tushar-naik/aisha/internal/daemon"
+	"github.com/tushar-naik/aisha/internal/ipc"
+)
+
+func daemonCmd(args []string) int {
+	sub := "run"
+	if len(args) > 0 {
+		sub = args[0]
+	}
+	switch sub {
+	case "run":
+		return daemonRun()
+	case "stop":
+		if _, err := client.Request(ipc.Msg{Type: ipc.TypeShutdown}); err != nil {
+			fmt.Println("not running")
+			return exitOK
+		}
+		fmt.Println("stopped")
+		return exitOK
+	case "status":
+		r, err := client.Request(ipc.Msg{Type: ipc.TypePing})
+		if err != nil {
+			fmt.Println("not running")
+			return exitErr
+		}
+		fmt.Printf("running (%s) on %s\n", r.Version, config.Socket())
+		return exitOK
+	default:
+		fmt.Fprintln(os.Stderr, "usage: aisha daemon [run|stop|status]")
+		return exitUsage
+	}
+}
+
+func daemonRun() int {
+	logger := log.New(os.Stderr, "aisha: ", log.LstdFlags)
+	cfg, err := config.Load()
+	if err != nil {
+		logger.Print(err)
+		return exitErr
+	}
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	s := daemon.New(cfg, logger)
+	defer s.Close()
+	if err := s.Serve(ctx, config.Socket()); err != nil {
+		logger.Print(err)
+		return exitErr
+	}
+	return exitOK
+}

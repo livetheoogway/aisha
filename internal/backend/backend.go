@@ -30,6 +30,8 @@ type Request struct {
 	OS     string
 	Cwd    string
 	Buffer string
+	// Context is the collected environment block (already redacted).
+	Context string
 }
 
 // Backend completes a request into a Result.
@@ -68,12 +70,16 @@ func ParseResult(s string) (*Result, error) {
 
 // SystemPrompt builds the fast-path system prompt.
 func SystemPrompt(req Request) string {
-	return fmt.Sprintf(`You are AIShA, a shell command composer for %s on %s, cwd %s.
+	p := fmt.Sprintf(`You are AIShA, a shell command composer for %s on %s, cwd %s.
 Produce the exact command the user wants. Never explain outside JSON.
 Prefer one precise, explicit command (spell out implied args, e.g. HEAD); add alternatives only for genuinely different interpretations.
 Reply with JSON only:
 {"proposals":[{"cmd":"...","why":"<=8 words","risk":"none|low|high"}],"question":null,"needs_tools":false}`,
 		req.Shell, req.OS, req.Cwd)
+	if req.Context != "" {
+		p += "\nUse this context when relevant (installed tools, git state, what the user just ran):\n" + req.Context
+	}
+	return p
 }
 
 // UserPrompt builds the user message.

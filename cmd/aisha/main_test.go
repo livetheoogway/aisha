@@ -28,6 +28,7 @@ func TestAsk(t *testing.T) {
 	defer srv.Close()
 	t.Setenv("AISHA_BASE_URL", srv.URL)
 	t.Setenv("AISHA_API_KEY", "k")
+	isolate(t)
 	out, code := capture(t, func() int { return run([]string{"ask", "diff", "vs", "develop"}) })
 	if code != 0 || out != "git diff develop...HEAD\n" {
 		t.Fatalf("code=%d out=%q", code, out)
@@ -42,4 +43,14 @@ func TestInitZsh(t *testing.T) {
 	if _, code := capture(t, func() int { return run([]string{"init", "tcsh"}) }); code != exitUsage {
 		t.Fatalf("want usage error, got %d", code)
 	}
+}
+
+func isolate(t *testing.T) {
+	t.Helper()
+	d := t.TempDir()
+	for _, e := range []string{"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(e, d)
+	}
+	t.Setenv("AISHA_NO_DAEMON", "1")
+	t.Setenv("AISHA_NO_KEYCHAIN", "1")
 }

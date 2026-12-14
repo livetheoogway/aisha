@@ -1,6 +1,9 @@
 # AIShA zsh integration. Load with: eval "$(aisha init zsh)"
 # Hotkey: set AISHA_HOTKEY before eval (default Ctrl+Space).
 
+export AISHA_SESSION=${AISHA_SESSION:-$$-$RANDOM$RANDOM}
+typeset -g _AISHA_SOCK=__AISHA_SOCK__
+
 _aisha_ai() {
   local cmd
   cmd=$(command aisha ask --shell zsh -- "$*") || return
@@ -21,3 +24,29 @@ _aisha_widget() {
 }
 zle -N _aisha_widget
 bindkey "${AISHA_HOTKEY:-^ }" _aisha_widget
+
+# History hook: fire-and-forget to the daemon via zsocket (no fork).
+# Skips commands with a leading space or matching HISTORY_IGNORE.
+if zmodload zsh/net/socket 2>/dev/null; then
+  typeset -g _aisha_last=
+  _aisha_preexec() { _aisha_last=$1 }
+  _aisha_precmd() {
+    local ex=$? c=$_aisha_last
+    _aisha_last=
+    [[ -z $c || $c == ' '* ]] && return
+    [[ -n $HISTORY_IGNORE && $c == ${~HISTORY_IGNORE} ]] && return
+    if ! zsocket $_AISHA_SOCK 2>/dev/null; then
+      command aisha daemon >/dev/null 2>&1 &!
+      return
+    fi
+    local fd=$REPLY q=$PWD
+    c=${c//\\/\\\\}; c=${c//\"/\\\"}; c=${c//$'\n'/\\n}; c=${c//$'\t'/\\t}
+    q=${q//\\/\\\\}; q=${q//\"/\\\"}
+    print -r -u $fd -- "{\"type\":\"record\",\"cmd\":\"$c\",\"exit\":$ex,\"cwd\":\"$q\",\"session\":\"$AISHA_SESSION\",\"ts\":$EPOCHSECONDS}" 2>/dev/null
+    exec {fd}>&-
+  }
+  zmodload zsh/datetime 2>/dev/null
+  autoload -Uz add-zsh-hook
+  add-zsh-hook preexec _aisha_preexec
+  precmd_functions=(_aisha_precmd ${precmd_functions:#_aisha_precmd})
+fi

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/tushar-naik/aisha/internal/client"
+	"github.com/tushar-naik/aisha/internal/config"
 	"github.com/tushar-naik/aisha/internal/ipc"
 	"github.com/tushar-naik/aisha/internal/tty"
 	"github.com/tushar-naik/aisha/internal/version"
@@ -77,7 +78,7 @@ func initShell(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: aisha init zsh")
 		return exitUsage
 	}
-	s, err := shell.Script(args[0])
+	s, err := shell.Script(args[0], config.Socket())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "aisha:", err)
 		return exitUsage

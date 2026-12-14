@@ -28,8 +28,7 @@ Requires Go 1.24+ and zsh (bash/fish coming).
 
 ```sh
 go install github.com/tushar-naik/aisha/cmd/aisha@latest
-echo 'eval "$(aisha init zsh)"' >> ~/.zshrc
-echo 'export AISHA_API_KEY=sk-...' >> ~/.zshrc   # or OPENAI_API_KEY
+aisha setup      # provider, model, API key (OS keychain), ~/.zshrc
 exec zsh
 ```
 
@@ -44,18 +43,27 @@ Esc / Ctrl+C cancels.
 
 ## Configure
 
-| Env | Default |
-|---|---|
-| `AISHA_API_KEY` | `$OPENAI_API_KEY` |
-| `AISHA_BASE_URL` | `https://api.openai.com/v1` |
-| `AISHA_MODEL` | `gpt-4.1-mini` |
-| `AISHA_HOTKEY` | `^ ` (Ctrl+Space), set before `eval` |
-| `AISHA_NO_ANIM`, `NO_COLOR` | unset |
+`aisha setup` writes `~/.config/aisha/config.toml`. Env vars override it:
 
-Any OpenAI-compatible endpoint works. Local Ollama, no key:
+| Env | Purpose |
+|---|---|
+| `AISHA_API_KEY` | API key (else `OPENAI_API_KEY`, else keychain) |
+| `AISHA_BASE_URL` | any OpenAI-compatible endpoint |
+| `AISHA_MODEL` | model name |
+| `AISHA_HOTKEY` | widget key, set before `eval` (default `^ `) |
+| `AISHA_NO_ANIM`, `NO_COLOR` | static, uncoloured spinner |
+| `AISHA_NO_DAEMON` | run in-process, no background daemon |
+
+## How it works
+
+A background daemon (`aisha daemon`, auto-started, exits after 30 min idle)
+keeps connections warm and gathers context: OS, installed tools, git state,
+and your last 10 commands (secrets redacted). Nothing from inside your
+files is sent. History lives in `~/.local/share/aisha/history.jsonl`;
+prefix a command with a space to keep it out.
 
 ```sh
-export AISHA_BASE_URL=http://localhost:11434/v1 AISHA_MODEL=qwen2.5-coder
+aisha daemon status | stop
 ```
 
 ## Develop
@@ -63,10 +71,6 @@ export AISHA_BASE_URL=http://localhost:11434/v1 AISHA_MODEL=qwen2.5-coder
 ```sh
 make build test lint
 ```
-
-## Status
-
-Early development: zsh, single-shot fast path.
 
 ## License
 

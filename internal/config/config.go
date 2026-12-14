@@ -13,7 +13,6 @@ import (
 // Config is the user configuration.
 type Config struct {
 	Fast    Fast    `toml:"fast"`
-	UI      UI      `toml:"ui"`
 	Privacy Privacy `toml:"privacy"`
 	Daemon  Daemon  `toml:"daemon"`
 }
@@ -23,11 +22,6 @@ type Fast struct {
 	Provider string `toml:"provider"` // openai|ollama|openai-compatible
 	Model    string `toml:"model"`
 	BaseURL  string `toml:"base_url"`
-}
-
-// UI configures the terminal UI.
-type UI struct {
-	Animations bool `toml:"animations"`
 }
 
 // Privacy controls what context is sent.
@@ -64,7 +58,6 @@ var Providers = map[string]Fast{
 func Default() Config {
 	return Config{
 		Fast:    Providers["openai"],
-		UI:      UI{Animations: true},
 		Privacy: Privacy{GitMetadata: true, History: true},
 		Daemon:  Daemon{IdleTimeout: Duration{30 * time.Minute}},
 	}
@@ -81,9 +74,6 @@ func Load() (Config, error) {
 	}
 	if v := os.Getenv("AISHA_MODEL"); v != "" {
 		c.Fast.Model = v
-	}
-	if os.Getenv("AISHA_NO_ANIM") != "" {
-		c.UI.Animations = false
 	}
 	return c, nil
 }

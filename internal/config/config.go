@@ -22,6 +22,9 @@ type Fast struct {
 	Provider string `toml:"provider"` // openai|ollama|openai-compatible
 	Model    string `toml:"model"`
 	BaseURL  string `toml:"base_url"`
+	// CAFile is a PEM bundle of trusted roots. Bypasses the macOS verifier,
+	// which rejects some internal CA certs (e.g. validity > 825 days).
+	CAFile string `toml:"ca_file,omitempty"`
 }
 
 // Privacy controls what context is sent.
@@ -71,6 +74,9 @@ func Load() (Config, error) {
 	}
 	if v := os.Getenv("AISHA_BASE_URL"); v != "" {
 		c.Fast.BaseURL = v
+	}
+	if v := os.Getenv("AISHA_CA_FILE"); v != "" {
+		c.Fast.CAFile = v
 	}
 	if v := os.Getenv("AISHA_MODEL"); v != "" {
 		c.Fast.Model = v

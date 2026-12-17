@@ -52,7 +52,20 @@ Esc / Ctrl+C cancels.
 | `AISHA_MODEL` | model name |
 | `AISHA_HOTKEY` | widget key, set before `eval` (default `^ `) |
 | `AISHA_NO_ANIM`, `NO_COLOR` | static, uncoloured spinner |
+| `AISHA_CA_FILE` | PEM roots for TLS (`ca_file` in config), see below |
 | `AISHA_NO_DAEMON` | run in-process, no background daemon |
+
+### Internal endpoints on macOS
+
+If you see `certificate is not standards compliant`, macOS is rejecting the
+server's certificate (often validity > 825 days). Export your trusted roots
+and point AIShA at them:
+
+```sh
+security find-certificate -a -p /Library/Keychains/System.keychain \
+  /System/Library/Keychains/SystemRootCertificates.keychain > ~/.config/aisha/ca.pem
+echo 'ca_file = "'$HOME'/.config/aisha/ca.pem"' # add under [fast] in config.toml
+```
 
 ## How it works
 

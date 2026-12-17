@@ -96,7 +96,7 @@ func (o *OpenAI) chat(ctx context.Context, msgs []chatMsg) (string, error) {
 		if cr.Error != nil {
 			return "", fmt.Errorf("provider: %s", cr.Error.Message)
 		}
-		return "", fmt.Errorf("provider: HTTP %d", resp.StatusCode)
+		return "", fmt.Errorf("provider: HTTP %d: %.300s", resp.StatusCode, strings.TrimSpace(string(raw)))
 	}
 	if len(cr.Choices) == 0 {
 		return "", fmt.Errorf("provider: empty response")

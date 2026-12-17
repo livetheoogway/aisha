@@ -112,7 +112,11 @@ func (s *Server) backend() (backend.Backend, error) {
 	if key == "" && s.Config.Fast.Provider == "openai" {
 		return nil, errors.New("no API key: run `aisha setup` or set AISHA_API_KEY")
 	}
-	s.Backend = &backend.OpenAI{BaseURL: s.Config.Fast.BaseURL, APIKey: key, Model: s.Config.Fast.Model}
+	hc, err := backend.NewHTTPClient(s.Config.Fast.CAFile)
+	if err != nil {
+		return nil, err
+	}
+	s.Backend = &backend.OpenAI{BaseURL: s.Config.Fast.BaseURL, APIKey: key, Model: s.Config.Fast.Model, HTTP: hc}
 	return s.Backend, nil
 }
 

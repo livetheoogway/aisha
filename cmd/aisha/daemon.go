@@ -52,6 +52,9 @@ func daemonRun() int {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	if daemon.Debug() {
+		logger.Print("debug logging on (redacted)")
+	}
 	s := daemon.New(cfg, logger)
 	defer s.Close()
 	if err := s.Serve(ctx, config.Socket()); err != nil {

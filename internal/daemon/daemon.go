@@ -17,6 +17,7 @@ import (
 	"github.com/livetheoogway/aisha/internal/config"
 	"github.com/livetheoogway/aisha/internal/history"
 	"github.com/livetheoogway/aisha/internal/ipc"
+	"github.com/livetheoogway/aisha/internal/redact"
 	"github.com/livetheoogway/aisha/internal/risk"
 	"github.com/livetheoogway/aisha/internal/secret"
 	"github.com/livetheoogway/aisha/internal/version"
@@ -24,6 +25,9 @@ import (
 
 // CollectBudget is the per-collector time budget.
 const CollectBudget = 50 * time.Millisecond
+
+// Debug reports whether AISHA_DEBUG is set. Debug output is always redacted.
+func Debug() bool { return os.Getenv("AISHA_DEBUG") != "" }
 
 // Server handles requests. It works with or without a socket.
 type Server struct {
@@ -85,6 +89,9 @@ func (s *Server) Ask(ctx context.Context, m ipc.Msg, emit func(ipc.Msg)) {
 		emit(ipc.Msg{Type: ipc.TypeError, ID: m.ID, Message: err.Error()})
 		return
 	}
+	if Debug() {
+		s.Log.Printf("debug: ask %q: %d proposals, question=%v, answers=%d", redact.String(m.Query), len(res.Proposals), res.Question != nil, len(m.Answers))
+	}
 	if len(res.Proposals) == 0 {
 		if res.Question != nil && len(m.Answers) < backend.MaxQuestions {
 			emit(ipc.Msg{Type: ipc.TypeQuestion, ID: m.ID, Question: res.Question})
@@ -135,7 +142,11 @@ func (s *Server) backend() (backend.Backend, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.Backend = &backend.OpenAI{BaseURL: s.Config.Fast.BaseURL, APIKey: key, Model: s.Config.Fast.Model, HTTP: hc}
+	o := &backend.OpenAI{BaseURL: s.Config.Fast.BaseURL, APIKey: key, Model: s.Config.Fast.Model, HTTP: hc}
+	if Debug() {
+		o.Debug = s.Log
+	}
+	s.Backend = o
 	return s.Backend, nil
 }
 

@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -107,5 +108,19 @@ func TestOpenAIError(t *testing.T) {
 	o := &OpenAI{BaseURL: srv.URL, APIKey: "wrong", Model: "m"}
 	if _, err := o.Complete(context.Background(), Request{Query: "x"}); err == nil || err.Error() != "provider: bad key" {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestDebugLogIsRedacted(t *testing.T) {
+	srv, _ := fakeServer(t, `{"proposals":[{"cmd":"ls"}]}`)
+	var buf strings.Builder
+	o := &OpenAI{BaseURL: srv.URL, APIKey: "k", Model: "m", Debug: log.New(&buf, "", 0)}
+	secret := "ghp_abcdefghijklmnopqrstuvwxyz0123"
+	if _, err := o.Complete(context.Background(), Request{Query: "use token " + secret}); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if strings.Contains(out, secret) || !strings.Contains(out, "use token") || !strings.Contains(out, "< HTTP 200") {
+		t.Fatalf("debug log:\n%s", out)
 	}
 }

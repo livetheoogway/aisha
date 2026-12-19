@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/livetheoogway/aisha/internal/redact"
 )
 
 // OpenAI is an OpenAI-compatible chat completions client
@@ -18,6 +21,8 @@ type OpenAI struct {
 	APIKey  string
 	Model   string
 	HTTP    *http.Client
+	// Debug, if set, logs redacted prompts and replies (AISHA_DEBUG=1).
+	Debug *log.Logger
 }
 
 type chatMsg struct {
@@ -81,6 +86,12 @@ func (o *OpenAI) chat(ctx context.Context, msgs []chatMsg) (string, error) {
 	if hc == nil {
 		hc = &http.Client{Timeout: 30 * time.Second}
 	}
+	if o.Debug != nil {
+		for _, m := range msgs {
+			o.Debug.Printf("debug: > %s:\n%s", m.Role, redact.String(m.Content))
+		}
+	}
+	start := time.Now()
 	resp, err := hc.Do(hreq)
 	if err != nil {
 		return "", err
@@ -89,6 +100,9 @@ func (o *OpenAI) chat(ctx context.Context, msgs []chatMsg) (string, error) {
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return "", err
+	}
+	if o.Debug != nil {
+		o.Debug.Printf("debug: < HTTP %d in %s:\n%s", resp.StatusCode, time.Since(start).Round(time.Millisecond), redact.String(string(raw)))
 	}
 	var cr chatResp
 	_ = json.Unmarshal(raw, &cr)

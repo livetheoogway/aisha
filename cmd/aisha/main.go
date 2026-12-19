@@ -37,8 +37,7 @@ func main() {
 
 func run(args []string) int {
 	if len(args) == 0 {
-		usage()
-		return exitUsage
+		return ask(nil) // interactive prompt
 	}
 	switch args[0] {
 	case "ask":
@@ -68,6 +67,7 @@ func usage() {
 	fmt.Fprint(os.Stderr, `usage: aisha <command>
 
   setup                      configure provider, key and shell
+  (no args)                  type a request interactively
   <text>, ask <text>         print a shell command for <text>
   ask --all <text>           print every proposal with risk and reason
   ask --yes <text>           skip the high-risk confirmation
@@ -103,10 +103,6 @@ func ask(args []string) int {
 		return exitUsage
 	}
 	query := strings.TrimSpace(strings.Join(fs.Args(), " "))
-	if query == "" {
-		fmt.Fprintln(os.Stderr, "usage: aisha ask <text>")
-		return exitUsage
-	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
 	defer cancel()
@@ -119,6 +115,19 @@ func ask(args []string) int {
 
 	ui := tty.Open(cancel)
 	defer ui.Close()
+	if query == "" {
+		var err error
+		query, err = ui.Input("ai ❯ ")
+		if errors.Is(err, tty.ErrNoTTY) {
+			ui.Close()
+			fmt.Fprintln(os.Stderr, "usage: aisha ask <text>")
+			return exitUsage
+		}
+		if err != nil {
+			return exitCancel
+		}
+		ui.Resume("thinking…")
+	}
 
 	cwd, _ := os.Getwd()
 	m := ipc.Msg{

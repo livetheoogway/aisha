@@ -1,6 +1,6 @@
 # AIShA — AI Shell Agent
 
-> Say what you want. Get the command. Hit Enter yourself.
+> Seldom feel shell dumb.
 
 AIShA turns plain-English intent into shell commands, right on your prompt.
 
@@ -34,6 +34,8 @@ exec zsh
 
 ```sh
 ai list files sorted by size      # command lands in your prompt
+aisha list files sorted by size   # same
+ai                                # prompt for a request
 ```
 
 Or type a request and press **Ctrl+Space** to replace it with a command. Esc / Ctrl+C cancels.

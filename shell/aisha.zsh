@@ -14,7 +14,7 @@ alias ai='noglob _aisha_ai'
 # `aisha <text>` behaves like `ai`; subcommands pass through.
 _aisha_cli() {
   case $1 in
-    ''|ask|init|daemon|setup|version|help|-*) command aisha "$@" ;;
+    ask|init|daemon|setup|version|help|-*) command aisha "$@" ;;
     *) _aisha_ai "$@" ;;
   esac
 }

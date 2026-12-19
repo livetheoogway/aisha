@@ -459,6 +459,70 @@ func (u *UI) Ask(question string, options []string) (string, error) {
 	}
 }
 
+// Input reads a free-text request. Enter submits; pasted newlines become
+// spaces. Ctrl+U clears, Ctrl+W deletes a word, Esc cancels.
+func (u *UI) Input(prompt string) (string, error) {
+	if !u.Interactive() {
+		return "", ErrNoTTY
+	}
+	u.Pause()
+	sc := &screen{u: u}
+	defer sc.clear()
+	var text []rune
+	width := 0
+	if w, _, err := term.GetSize(int(u.f.Fd())); err == nil {
+		width = w
+	}
+	for {
+		// Show the tail so long input never wraps.
+		shown := text
+		room := width - utf8.RuneCountInString(prompt) - 3
+		if width > 0 && room > 0 && len(shown) > room {
+			shown = append([]rune("…"), shown[len(shown)-room+1:]...)
+		}
+		sc.draw([]string{u.paint(sgrPurple, prompt) + string(shown) + u.paint(sgrPurple, "█")})
+		k, ok := <-u.keys
+		if !ok {
+			return "", ErrCanceled
+		}
+		if d := decode(k); d == keyCancel {
+			return "", ErrCanceled
+		} else if d == "" {
+			continue // arrows and other escape sequences
+		}
+		submit := false
+		rs := []rune(k)
+		for i, r := range rs {
+			switch {
+			case r == 0x7f || r == 0x08:
+				if len(text) > 0 {
+					text = text[:len(text)-1]
+				}
+			case r == 0x15: // Ctrl+U
+				text = nil
+			case r == 0x17: // Ctrl+W
+				t := strings.TrimRight(string(text), " ")
+				text = []rune(t[:strings.LastIndexByte(t, ' ')+1])
+			case r == '\r' || r == '\n':
+				if i == len(rs)-1 {
+					submit = true // trailing Enter submits; pasted newlines become spaces
+				} else {
+					text = append(text, ' ')
+				}
+			case r == '\t':
+				text = append(text, ' ')
+			case r >= 0x20:
+				text = append(text, r)
+			}
+		}
+		if submit {
+			if q := strings.TrimSpace(string(text)); q != "" {
+				return q, nil
+			}
+		}
+	}
+}
+
 // Confirm asks before inserting a high-risk command. Only 'y' accepts.
 func (u *UI) Confirm(cmd, reason string) (bool, error) {
 	if !u.Interactive() {

@@ -6,6 +6,21 @@ linters:
     - misspell
     - unconvert
     - bodyclose
+  settings:
+    errcheck:
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - (io.Closer).Close
+        - (net.Conn).Close
+        - (net.Listener).Close
+        - (*os.File).Close
+        - os.Remove
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [errcheck]
 formatters:
   enable:
     - gofmt

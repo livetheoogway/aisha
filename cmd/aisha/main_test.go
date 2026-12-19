@@ -29,9 +29,11 @@ func TestAsk(t *testing.T) {
 	t.Setenv("AISHA_BASE_URL", srv.URL)
 	t.Setenv("AISHA_API_KEY", "k")
 	isolate(t)
-	out, code := capture(t, func() int { return run([]string{"ask", "diff", "vs", "develop"}) })
-	if code != 0 || out != "git diff develop...HEAD\n" {
-		t.Fatalf("code=%d out=%q", code, out)
+	for _, args := range [][]string{{"ask", "diff", "vs", "develop"}, {"diff", "vs", "develop"}} {
+		out, code := capture(t, func() int { return run(args) })
+		if code != 0 || out != "git diff develop...HEAD\n" {
+			t.Fatalf("%v: code=%d out=%q", args, code, out)
+		}
 	}
 }
 

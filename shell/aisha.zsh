@@ -11,6 +11,15 @@ _aisha_ai() {
 }
 alias ai='noglob _aisha_ai'
 
+# `aisha <text>` behaves like `ai`; subcommands pass through.
+_aisha_cli() {
+  case $1 in
+    ''|ask|init|daemon|setup|version|help|-*) command aisha "$@" ;;
+    *) _aisha_ai "$@" ;;
+  esac
+}
+alias aisha='noglob _aisha_cli'
+
 _aisha_widget() {
   [[ -z $BUFFER ]] && return
   local cmd
@@ -33,7 +42,7 @@ if zmodload zsh/net/socket 2>/dev/null; then
   _aisha_precmd() {
     local ex=$? c=$_aisha_last
     _aisha_last=
-    [[ -z $c || $c == ' '* || $c == (ai|_aisha_ai)(| *) ]] && return
+    [[ -z $c || $c == ' '* || $c == (ai|aisha|_aisha_ai)(| *) ]] && return
     [[ -n $HISTORY_IGNORE && $c == ${~HISTORY_IGNORE} ]] && return
     if ! zsocket $_AISHA_SOCK 2>/dev/null; then
       command aisha daemon >/dev/null 2>&1 &!

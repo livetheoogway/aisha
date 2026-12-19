@@ -55,8 +55,11 @@ func run(args []string) int {
 		usage()
 		return exitOK
 	default:
-		usage()
-		return exitUsage
+		if strings.HasPrefix(args[0], "-") {
+			usage()
+			return exitUsage
+		}
+		return ask(args) // aisha <text>
 	}
 }
 
@@ -64,7 +67,8 @@ func usage() {
 	fmt.Fprint(os.Stderr, `usage: aisha <command>
 
   setup                      configure provider, key and shell
-  ask <text>                 print a shell command for <text>
+  <text>, ask <text>         print a shell command for <text>
+  ask --all <text>           print every proposal with risk and reason
   init <shell>               print shell integration (zsh)
   daemon [run|stop|status]   manage the background daemon
   version                    print version
@@ -91,6 +95,7 @@ func ask(args []string) int {
 	fs := flag.NewFlagSet("ask", flag.ContinueOnError)
 	sh := fs.String("shell", shellName(), "target shell")
 	buf := fs.String("buffer", "", "current prompt buffer")
+	all := fs.Bool("all", false, "print every proposal with risk and reason")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
 	}
@@ -130,6 +135,12 @@ func ask(args []string) int {
 	case len(cmds) == 0:
 		ui.Errorf("no command proposed")
 		return exitErr
+	}
+	if *all {
+		for _, c := range cmds {
+			fmt.Printf("%s\t[%s] %s\n", c.Cmd, c.Risk, c.Why)
+		}
+		return exitOK
 	}
 	fmt.Println(cmds[0].Cmd)
 	return exitOK

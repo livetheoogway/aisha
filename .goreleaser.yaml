@@ -14,7 +14,7 @@ builds:
       - -s -w -X github.com/livetheoogway/aisha/internal/version.Version={{.Version}}
 archives:
   - formats: [tar.gz]
-    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
 checksum:
   name_template: checksums.txt
 changelog:

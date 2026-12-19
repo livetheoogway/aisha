@@ -9,26 +9,41 @@ $ ai show me the diff from this branch to develop
   ⟶ git diff develop...HEAD
 ```
 
-- **Typed, never executed.** The command lands in your prompt so you can edit it before running it.
-- **Fast.** Simple requests use a single model call. Requests that need more context (for example, checking whether
-  `employee.json` exists and what it contains) use a short, read-only agent loop.
-- **Asks when unsure.** If your request is broad, AIShA asks a short clarifying question in colour, then still ends with
-  a command.
-- **Multiple options.** If several commands fit, choose one with ↑/↓.
-- **Permission based.** AIShA never looks inside a folder until you trust it.
+- **Typed, never executed.** The command lands in your prompt; you edit and run it.
+- **Fast.** One model call; context gathered by a background daemon.
+- **Asks when unsure.** Up to 2 short questions, then a command.
+- **Multiple options.** Pick with ↑/↓.
 - **Risk aware.** Destructive commands get a badge and need confirmation.
-- **Bring your own brain.** Use direct providers (OpenAI, Anthropic, Ollama), headless `opencode serve`, or any
-  ACP-compatible agent.
+- **Any OpenAI-compatible endpoint.** OpenAI, OpenRouter, Groq, Ollama, LM Studio, internal gateways.
+
+Supports zsh on macOS and Linux. Coming: bash/fish, read-only agent for file-aware requests, Anthropic/opencode/ACP backends.
 
 ## Install
 
-Requires Go 1.24+ and zsh (bash/fish coming).
+Binary ([releases](https://github.com/livetheoogway/aisha/releases)):
+
+```sh
+os=$(uname -s | tr A-Z a-z); arch=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+curl -fsSL "https://github.com/livetheoogway/aisha/releases/latest/download/aisha_${os}_${arch}.tar.gz" | tar xz aisha
+sudo mv aisha /usr/local/bin/
+```
+
+Downloaded via a browser on macOS? Run `xattr -d com.apple.quarantine aisha` (binaries are unsigned).
+
+Or with Go 1.24+:
 
 ```sh
 go install github.com/livetheoogway/aisha/cmd/aisha@latest
-aisha setup      # provider, model, API key (OS keychain), ~/.zshrc
+```
+
+Then:
+
+```sh
+aisha setup      # provider, model, API key, ~/.zshrc
 exec zsh
 ```
+
+The API key is stored in the OS keychain (Linux: Secret Service). Without one, set `AISHA_API_KEY`.
 
 ## Use
 

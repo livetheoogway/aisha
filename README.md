@@ -43,7 +43,7 @@ aisha setup      # provider, model, API key, ~/.zshrc
 exec zsh
 ```
 
-The API key is stored in the OS keychain (Linux: Secret Service). Without one, set `AISHA_API_KEY`.
+The API key goes in the OS keychain, else `~/.config/aisha/credentials` (0600). `AISHA_API_KEY` overrides.
 
 ## Use
 

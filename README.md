@@ -41,15 +41,11 @@ ai list files sorted by size      # command lands in your prompt
 Or type a request and press **Ctrl+Space** to replace it with a command.
 Esc / Ctrl+C cancels.
 
-- **Several readings?** A picker appears: ↑/↓ (or 1–9), Enter to insert.
-- **Ambiguous?** AIShA may ask up to two short questions; pick an option or
-  type your own answer.
-- **Destructive?** Commands that delete data or rewrite history get a
-  `⚠ high` badge and need a `y` before they are inserted. A built-in
-  classifier backs up the model, so it can raise risk but never lower it.
-  `aisha ask --yes` skips the prompt (for scripts).
+- Multiple options: picker (↑/↓ or 1–9, Enter).
+- Ambiguous: up to 2 clarifying questions.
+- Destructive: `⚠ high` badge, `y` to insert. `--yes` skips (scripts).
 
-Nothing is ever executed; the command only lands in your prompt.
+Nothing is ever executed.
 
 ## Configure
 
@@ -79,58 +75,31 @@ echo 'ca_file = "'$HOME'/.config/aisha/ca.pem"' # add under [fast] in config.tom
 
 ## How it works
 
-`aisha` itself is a thin client that starts in a few milliseconds. The
-heavy lifting happens in a background daemon: one per user, shared by all
-terminal tabs, listening on a Unix socket.
+A thin client talks to a per-user daemon over a Unix socket.
 
-### The daemon
+Per request, the daemon:
+1. Collects context (50 ms per source): OS, tools, git state, last 10 commands (redacted). No file contents.
+2. Calls the model.
+3. Rates risk (classifier can raise the model's rating, never lower it).
+4. Returns commands or a question.
 
-For every request (`ai …` or Ctrl+Space) the daemon:
+It also stores history sent by the zsh hook (skips ` cmd`, `ai …`, `HISTORY_IGNORE`). It never runs commands.
 
-1. Gathers context, giving each source at most 50 ms: OS, shell, installed
-   tools, git branch and status, and your last 10 commands with secrets
-   redacted. Nothing from inside your files is sent.
-2. Calls the model, including your answers to any clarifying questions.
-3. Runs each proposal through the risk classifier, which can raise the
-   model's risk rating but never lower it.
-4. Sends back the commands or a question, with status updates along the way
-   (these drive the spinner).
-
-It also keeps your command history. The zsh hook sends each command you run
-(with exit code, directory and session) over the socket without forking.
-Commands starting with a space, `ai …` lines and `HISTORY_IGNORE` matches
-are skipped.
-
-The daemon **never runs commands** and keeps no state other than history.
-
-**Lifecycle**
-
-- **Start:** automatic, on the first `ai` or recorded command.
-- **Idle exit:** after 30 minutes with no requests (`idle_timeout` under
-  `[daemon]` in `config.toml`).
-- **Upgrade:** when the `aisha` binary changes, the old daemon exits on the
-  next request and a fresh one starts. You never need to restart it by hand.
-- **Cancel:** Esc or Ctrl+C aborts the in-flight model call immediately.
-- **No daemon:** if it can't start, or `AISHA_NO_DAEMON=1` is set, the
-  client does the same work in-process (slower, but it still works).
+- Auto-starts on first use; exits after 30 min idle (`[daemon] idle_timeout`).
+- Restarts itself when the binary changes.
+- Esc/Ctrl+C aborts the model call.
+- `AISHA_NO_DAEMON=1`, or daemon unavailable: runs in-process.
 
 ```sh
-aisha daemon status    # running? which build?
-aisha daemon stop
-aisha daemon run       # run in the foreground
+aisha daemon status | stop | run
 ```
-
-**Files**
 
 | Path | Contents |
 |---|---|
-| `~/.config/aisha/config.toml` | settings |
-| `~/.local/share/aisha/history.jsonl` | command history |
-| `~/.cache/aisha/daemon.log` | daemon log |
-| `$XDG_RUNTIME_DIR/aisha.sock` or `~/.cache/aisha/aisha.sock` | socket (override with `AISHA_SOCKET`) |
-
-XDG variables (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`) are
-respected.
+| `~/.config/aisha/config.toml` | config |
+| `~/.local/share/aisha/history.jsonl` | history |
+| `~/.cache/aisha/daemon.log` | log |
+| `$XDG_RUNTIME_DIR/aisha.sock` or `~/.cache/aisha/aisha.sock` | socket (`AISHA_SOCKET`) |
 
 ## Develop
 

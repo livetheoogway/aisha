@@ -8,10 +8,10 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/tushar-naik/aisha/internal/client"
-	"github.com/tushar-naik/aisha/internal/config"
-	"github.com/tushar-naik/aisha/internal/daemon"
-	"github.com/tushar-naik/aisha/internal/ipc"
+	"github.com/livetheoogway/aisha/internal/client"
+	"github.com/livetheoogway/aisha/internal/config"
+	"github.com/livetheoogway/aisha/internal/daemon"
+	"github.com/livetheoogway/aisha/internal/ipc"
 )
 
 func daemonCmd(args []string) int {

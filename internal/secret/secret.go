@@ -10,7 +10,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/tushar-naik/aisha/internal/config"
+	"github.com/livetheoogway/aisha/internal/config"
 )
 
 const (

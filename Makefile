@@ -1,6 +1,6 @@
 BIN := bin/aisha
 
-.PHONY: build install test lint fmt clean
+.PHONY: build install test lint fmt clean snapshot
 
 build:
 	go build -o $(BIN) ./cmd/aisha
@@ -20,3 +20,6 @@ fmt:
 
 clean:
 	rm -rf bin dist
+
+snapshot:
+	goreleaser release --snapshot --clean

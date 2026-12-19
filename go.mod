@@ -1,4 +1,4 @@
-module github.com/tushar-naik/aisha
+module github.com/livetheoogway/aisha
 
 go 1.24.0
 

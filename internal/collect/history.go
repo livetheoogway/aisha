@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/tushar-naik/aisha/internal/history"
-	"github.com/tushar-naik/aisha/internal/redact"
+	"github.com/livetheoogway/aisha/internal/history"
+	"github.com/livetheoogway/aisha/internal/redact"
 )
 
 // History is tier 1: recent commands of this session, redacted.

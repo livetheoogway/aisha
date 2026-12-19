@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-// Version is set via -ldflags "-X github.com/tushar-naik/aisha/internal/version.Version=v1.2.3".
+// Version is set via -ldflags "-X github.com/livetheoogway/aisha/internal/version.Version=v1.2.3".
 var Version = "dev"
 
 var id = sync.OnceValue(func() string {

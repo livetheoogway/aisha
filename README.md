@@ -79,15 +79,58 @@ echo 'ca_file = "'$HOME'/.config/aisha/ca.pem"' # add under [fast] in config.tom
 
 ## How it works
 
-A background daemon (`aisha daemon`, auto-started, exits after 30 min idle)
-keeps connections warm and gathers context: OS, installed tools, git state,
-and your last 10 commands (secrets redacted). Nothing from inside your
-files is sent. History lives in `~/.local/share/aisha/history.jsonl`;
-prefix a command with a space to keep it out.
+`aisha` itself is a thin client that starts in a few milliseconds. The
+heavy lifting happens in a background daemon: one per user, shared by all
+terminal tabs, listening on a Unix socket.
+
+### The daemon
+
+For every request (`ai …` or Ctrl+Space) the daemon:
+
+1. Gathers context, giving each source at most 50 ms: OS, shell, installed
+   tools, git branch and status, and your last 10 commands with secrets
+   redacted. Nothing from inside your files is sent.
+2. Calls the model, including your answers to any clarifying questions.
+3. Runs each proposal through the risk classifier, which can raise the
+   model's risk rating but never lower it.
+4. Sends back the commands or a question, with status updates along the way
+   (these drive the spinner).
+
+It also keeps your command history. The zsh hook sends each command you run
+(with exit code, directory and session) over the socket without forking.
+Commands starting with a space, `ai …` lines and `HISTORY_IGNORE` matches
+are skipped.
+
+The daemon **never runs commands** and keeps no state other than history.
+
+**Lifecycle**
+
+- **Start:** automatic, on the first `ai` or recorded command.
+- **Idle exit:** after 30 minutes with no requests (`idle_timeout` under
+  `[daemon]` in `config.toml`).
+- **Upgrade:** when the `aisha` binary changes, the old daemon exits on the
+  next request and a fresh one starts. You never need to restart it by hand.
+- **Cancel:** Esc or Ctrl+C aborts the in-flight model call immediately.
+- **No daemon:** if it can't start, or `AISHA_NO_DAEMON=1` is set, the
+  client does the same work in-process (slower, but it still works).
 
 ```sh
-aisha daemon status | stop
+aisha daemon status    # running? which build?
+aisha daemon stop
+aisha daemon run       # run in the foreground
 ```
+
+**Files**
+
+| Path | Contents |
+|---|---|
+| `~/.config/aisha/config.toml` | settings |
+| `~/.local/share/aisha/history.jsonl` | command history |
+| `~/.cache/aisha/daemon.log` | daemon log |
+| `$XDG_RUNTIME_DIR/aisha.sock` or `~/.cache/aisha/aisha.sock` | socket (override with `AISHA_SOCKET`) |
+
+XDG variables (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`) are
+respected.
 
 ## Develop
 

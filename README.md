@@ -1,12 +1,15 @@
-# AIShA — AI Shell Agent
+# AIShA - AI Shell Agent
 
 > Seldom feel shell dumb.
 
 AIShA turns plain-English intent into shell commands, right on your prompt.
 
 ```
-$ ai show me the diff from this branch to develop
+$ aisha show me the diff from this branch to develop
   ⟶ git diff develop...HEAD
+
+$ aisha whats the largest file in this directory
+  ⟶ find . -type f -exec stat -f '%z %N' {} + | sort -rn | head -1
 ```
 
 - **Typed, never executed.** The command lands in your prompt; you edit and run it.
@@ -15,6 +18,7 @@ $ ai show me the diff from this branch to develop
 - **Multiple options.** Pick with ↑/↓.
 - **Risk aware.** Destructive commands get a badge and need confirmation.
 - **Any OpenAI-compatible endpoint.** OpenAI, OpenRouter, Groq, Ollama, LM Studio, internal gateways.
+- **Context aware.** Knows your OS, shell, installed tools, git branch/status and recent commands (secrets redacted). Never reads file contents.
 
 Supports zsh on macOS and Linux. Coming: bash/fish, read-only agent for file-aware requests, Anthropic/opencode/ACP backends.
 
@@ -72,19 +76,8 @@ Nothing is ever executed.
 | `AISHA_MODEL`               | model name                                         |
 | `AISHA_HOTKEY`              | widget key, set before `eval` (default `^ `)       |
 | `AISHA_NO_ANIM`, `NO_COLOR` | static, uncoloured spinner                         |
-| `AISHA_CA_FILE`             | PEM roots for TLS (`ca_file` in config), see below |
+| `AISHA_CA_FILE`             | PEM roots for TLS (`ca_file` in config), see [TLS](#tls-internal-endpoints) |
 | `AISHA_NO_DAEMON`           | run in-process, no background daemon               |
-
-### Internal endpoints on macOS
-
-If you see `certificate is not standards compliant`, macOS is rejecting the server's certificate (often validity > 825
-days). Export your trusted roots and point AIShA at them:
-
-```sh
-security find-certificate -a -p /Library/Keychains/System.keychain \
-  /System/Library/Keychains/SystemRootCertificates.keychain > ~/.config/aisha/ca.pem
-echo 'ca_file = "'$HOME'/.config/aisha/ca.pem"' # add under [fast] in config.toml
-```
 
 ## How it works
 
@@ -115,6 +108,25 @@ aisha daemon stop && AISHA_DEBUG=1 aisha daemon run   # watch prompts and replie
 | `~/.local/share/aisha/history.jsonl`                         | history                 |
 | `~/.cache/aisha/daemon.log`                                  | log                     |
 | `$XDG_RUNTIME_DIR/aisha.sock` or `~/.cache/aisha/aisha.sock` | socket (`AISHA_SOCKET`) |
+
+## TLS (internal endpoints)
+
+If you see `certificate is not standards compliant`, macOS is rejecting the server's certificate (often validity > 825
+days). Export your trusted roots and point AIShA at them:
+
+```sh
+security find-certificate -a -p /Library/Keychains/System.keychain \
+  /System/Library/Keychains/SystemRootCertificates.keychain > ~/.config/aisha/ca.pem
+```
+
+Then either add to `~/.config/aisha/config.toml`:
+
+```toml
+[fast]
+ca_file = "/Users/you/.config/aisha/ca.pem"
+```
+
+or `export AISHA_CA_FILE=~/.config/aisha/ca.pem`.
 
 ## Develop
 

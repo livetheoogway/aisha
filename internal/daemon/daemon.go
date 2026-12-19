@@ -12,13 +12,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tushar-naik/aisha/internal/backend"
-	"github.com/tushar-naik/aisha/internal/collect"
-	"github.com/tushar-naik/aisha/internal/config"
-	"github.com/tushar-naik/aisha/internal/history"
-	"github.com/tushar-naik/aisha/internal/ipc"
-	"github.com/tushar-naik/aisha/internal/secret"
-	"github.com/tushar-naik/aisha/internal/version"
+	"github.com/livetheoogway/aisha/internal/backend"
+	"github.com/livetheoogway/aisha/internal/collect"
+	"github.com/livetheoogway/aisha/internal/config"
+	"github.com/livetheoogway/aisha/internal/history"
+	"github.com/livetheoogway/aisha/internal/ipc"
+	"github.com/livetheoogway/aisha/internal/risk"
+	"github.com/livetheoogway/aisha/internal/secret"
+	"github.com/livetheoogway/aisha/internal/version"
 )
 
 // CollectBudget is the per-collector time budget.
@@ -78,12 +79,30 @@ func (s *Server) Ask(ctx context.Context, m ipc.Msg, emit func(ipc.Msg)) {
 	emit(ipc.Msg{Type: ipc.TypeStatus, ID: m.ID, Phase: "thinking", Detail: "thinking…"})
 	res, err := be.Complete(ctx, backend.Request{
 		Query: m.Query, Shell: m.Shell, OS: m.OS, Cwd: m.Cwd, Buffer: m.Buffer, Context: block,
+		Answers: m.Answers,
 	})
 	if err != nil {
 		emit(ipc.Msg{Type: ipc.TypeError, ID: m.ID, Message: err.Error()})
 		return
 	}
-	emit(ipc.Msg{Type: ipc.TypeProposals, ID: m.ID, Commands: res.Proposals})
+	if len(res.Proposals) == 0 {
+		if res.Question != nil && len(m.Answers) < backend.MaxQuestions {
+			emit(ipc.Msg{Type: ipc.TypeQuestion, ID: m.ID, Question: res.Question})
+			return
+		}
+		emit(ipc.Msg{Type: ipc.TypeError, ID: m.ID, Message: backend.ErrNoCommand.Error()})
+		return
+	}
+	emit(ipc.Msg{Type: ipc.TypeProposals, ID: m.ID, Commands: Rate(res.Proposals)})
+}
+
+// Rate applies the risk classifier; it only ever raises the model's level.
+func Rate(ps []backend.Proposal) []backend.Proposal {
+	for i := range ps {
+		v := risk.Assess(ps[i].Cmd, ps[i].Risk)
+		ps[i].Risk, ps[i].RiskWhy = v.Level.String(), v.Reason
+	}
+	return ps
 }
 
 // Record stores an executed command.

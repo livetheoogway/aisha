@@ -27,7 +27,7 @@ $ ai show me the diff from this branch to develop
 Requires Go 1.24+ and zsh (bash/fish coming).
 
 ```sh
-go install github.com/tushar-naik/aisha/cmd/aisha@latest
+go install github.com/livetheoogway/aisha/cmd/aisha@latest
 aisha setup      # provider, model, API key (OS keychain), ~/.zshrc
 exec zsh
 ```
@@ -40,6 +40,16 @@ ai list files sorted by size      # command lands in your prompt
 
 Or type a request and press **Ctrl+Space** to replace it with a command.
 Esc / Ctrl+C cancels.
+
+- **Several readings?** A picker appears: ↑/↓ (or 1–9), Enter to insert.
+- **Ambiguous?** AIShA may ask up to two short questions; pick an option or
+  type your own answer.
+- **Destructive?** Commands that delete data or rewrite history get a
+  `⚠ high` badge and need a `y` before they are inserted. A built-in
+  classifier backs up the model, so it can raise risk but never lower it.
+  `aisha ask --yes` skips the prompt (for scripts).
+
+Nothing is ever executed; the command only lands in your prompt.
 
 ## Configure
 

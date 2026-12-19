@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -36,6 +37,37 @@ func TestParseResult(t *testing.T) {
 				t.Fatalf("got %q want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestParseQuestion(t *testing.T) {
+	r, err := ParseResult(`{"proposals":[],"question":{"text":" Which diff? ","options":["committed"," ","working tree"]}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Question.Text != "Which diff?" || len(r.Question.Options) != 2 {
+		t.Fatalf("got %+v", r.Question)
+	}
+	r, err = ParseResult(`{"proposals":[{"cmd":"ls"}],"question":{"text":"x"}}`)
+	if err != nil || r.Question != nil {
+		t.Fatalf("proposals should win over question: %+v %v", r, err)
+	}
+	if _, err := ParseResult(`{"proposals":[],"question":{"text":"  "}}`); err == nil {
+		t.Fatal("blank question should fail")
+	}
+}
+
+func TestPromptsWithAnswers(t *testing.T) {
+	req := Request{Query: "diff", Answers: []Answer{{Question: "Which diff?", Answer: "committed"}}}
+	if u := UserPrompt(req); !strings.Contains(u, "User answered: committed") {
+		t.Fatalf("user prompt: %q", u)
+	}
+	if s := SystemPrompt(req); !strings.Contains(s, "ask instead") {
+		t.Fatal("should still allow a question")
+	}
+	req.Answers = append(req.Answers, Answer{Question: "b", Answer: "c"})
+	if s := SystemPrompt(req); strings.Contains(s, "ask instead") || !strings.Contains(s, "may not ask") {
+		t.Fatal("should forbid questions after the limit")
 	}
 }
 

@@ -56,3 +56,23 @@ func isolate(t *testing.T) {
 	t.Setenv("AISHA_NO_DAEMON", "1")
 	t.Setenv("AISHA_NO_KEYCHAIN", "1")
 }
+
+func TestHighRiskNeedsConfirmation(t *testing.T) {
+	if f, err := os.OpenFile("/dev/tty", os.O_RDWR, 0); err == nil {
+		f.Close()
+		t.Skip("has a terminal; confirmation would prompt")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"proposals\":[{\"cmd\":\"git reset --hard\",\"risk\":\"none\"}]}"}}]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("AISHA_BASE_URL", srv.URL)
+	t.Setenv("AISHA_API_KEY", "k")
+	isolate(t)
+	if out, code := capture(t, func() int { return run([]string{"ask", "discard", "changes"}) }); code != exitErr || out != "" {
+		t.Fatalf("want refusal, got code=%d out=%q", code, out)
+	}
+	if out, code := capture(t, func() int { return run([]string{"ask", "--yes", "discard", "changes"}) }); code != 0 || out != "git reset --hard\n" {
+		t.Fatalf("--yes: code=%d out=%q", code, out)
+	}
+}

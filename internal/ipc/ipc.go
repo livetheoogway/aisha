@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"io"
 
-	"github.com/tushar-naik/aisha/internal/backend"
+	"github.com/livetheoogway/aisha/internal/backend"
 )
 
 // Message types.
@@ -18,6 +18,7 @@ const (
 	TypeShutdown  = "shutdown"
 	TypeStatus    = "status"
 	TypeProposals = "proposals"
+	TypeQuestion  = "question"
 	TypeError     = "error"
 	TypePong      = "pong"
 )
@@ -40,6 +41,8 @@ type Msg struct {
 	Term    string `json:"term,omitempty"`
 	Path    string `json:"path,omitempty"`
 	Session string `json:"session,omitempty"`
+	// Answers to clarifying questions asked earlier in this request.
+	Answers []backend.Answer `json:"answers,omitempty"`
 
 	// record
 	Cmd  string `json:"cmd,omitempty"`
@@ -53,6 +56,9 @@ type Msg struct {
 
 	// proposals
 	Commands []backend.Proposal `json:"commands,omitempty"`
+
+	// question
+	Question *backend.Question `json:"question,omitempty"`
 }
 
 // Encoder writes messages, one per line.

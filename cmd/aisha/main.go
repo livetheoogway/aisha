@@ -13,12 +13,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/tushar-naik/aisha/internal/client"
-	"github.com/tushar-naik/aisha/internal/config"
-	"github.com/tushar-naik/aisha/internal/ipc"
-	"github.com/tushar-naik/aisha/internal/tty"
-	"github.com/tushar-naik/aisha/internal/version"
-	"github.com/tushar-naik/aisha/shell"
+	"github.com/livetheoogway/aisha/internal/backend"
+	"github.com/livetheoogway/aisha/internal/client"
+	"github.com/livetheoogway/aisha/internal/config"
+	"github.com/livetheoogway/aisha/internal/ipc"
+	"github.com/livetheoogway/aisha/internal/tty"
+	"github.com/livetheoogway/aisha/internal/version"
+	"github.com/livetheoogway/aisha/shell"
 )
 
 const (
@@ -69,6 +70,7 @@ func usage() {
   setup                      configure provider, key and shell
   <text>, ask <text>         print a shell command for <text>
   ask --all <text>           print every proposal with risk and reason
+  ask --yes <text>           skip the high-risk confirmation
   init <shell>               print shell integration (zsh)
   daemon [run|stop|status]   manage the background daemon
   version                    print version
@@ -96,6 +98,7 @@ func ask(args []string) int {
 	sh := fs.String("shell", shellName(), "target shell")
 	buf := fs.String("buffer", "", "current prompt buffer")
 	all := fs.Bool("all", false, "print every proposal with risk and reason")
+	yes := fs.Bool("yes", false, "insert high-risk commands without confirmation")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
 	}
@@ -118,32 +121,90 @@ func ask(args []string) int {
 	defer ui.Close()
 
 	cwd, _ := os.Getwd()
-	cmds, err := client.Ask(ctx, ipc.Msg{
+	m := ipc.Msg{
 		Query: query, Shell: *sh, OS: runtime.GOOS, Cwd: cwd, Buffer: *buf,
 		Term: os.Getenv("TERM"), Path: os.Getenv("PATH"), Session: os.Getenv("AISHA_SESSION"),
-	}, ui.Status)
-	ui.Close()
-	switch {
-	case errors.Is(err, context.DeadlineExceeded):
-		ui.Errorf("timed out")
-		return exitErr
-	case ctx.Err() != nil:
-		return exitCancel
-	case err != nil:
-		ui.Errorf("%v", err)
-		return exitErr
-	case len(cmds) == 0:
+	}
+	var cmds []backend.Proposal
+	for {
+		rep, err := client.Ask(ctx, m, ui.Status)
+		ui.Pause()
+		if code, done := askFailed(ctx, ui, err); done {
+			return code
+		}
+		if rep.Question == nil {
+			cmds = rep.Commands
+			break
+		}
+		ans, err := ui.Ask(rep.Question.Text, rep.Question.Options)
+		if errors.Is(err, tty.ErrNoTTY) {
+			ui.Close()
+			ui.Errorf("needs clarification: %s", rep.Question.Text)
+			return exitErr
+		}
+		if err != nil {
+			return exitCancel
+		}
+		m.Answers = append(m.Answers, backend.Answer{Question: rep.Question.Text, Answer: ans})
+		ui.Resume("thinking…")
+	}
+	if len(cmds) == 0 {
+		ui.Close()
 		ui.Errorf("no command proposed")
 		return exitErr
 	}
 	if *all {
+		ui.Close()
 		for _, c := range cmds {
 			fmt.Printf("%s\t[%s] %s\n", c.Cmd, c.Risk, c.Why)
 		}
 		return exitOK
 	}
-	fmt.Println(cmds[0].Cmd)
+
+	pick := 0
+	if len(cmds) > 1 && ui.Interactive() {
+		rows := make([]tty.Row, len(cmds))
+		for i, c := range cmds {
+			rows[i] = tty.Row{Text: c.Cmd, Note: c.Why, Risk: c.Risk}
+		}
+		var err error
+		if pick, err = ui.Pick(rows); err != nil {
+			return exitCancel
+		}
+	}
+	c := cmds[pick]
+	if c.Risk == "high" && !*yes {
+		ok, err := ui.Confirm(c.Cmd, c.RiskWhy)
+		if errors.Is(err, tty.ErrNoTTY) {
+			ui.Close()
+			ui.Errorf("refusing high-risk command without confirmation (%s); pass --yes to allow", c.RiskWhy)
+			return exitErr
+		}
+		if err != nil || !ok {
+			return exitCancel
+		}
+	}
+	ui.Close()
+	fmt.Println(c.Cmd)
 	return exitOK
+}
+
+// askFailed maps an ask error to an exit code.
+func askFailed(ctx context.Context, ui *tty.UI, err error) (int, bool) {
+	if err == nil {
+		return 0, false
+	}
+	ui.Close()
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		ui.Errorf("timed out")
+		return exitErr, true
+	case ctx.Err() != nil:
+		return exitCancel, true
+	default:
+		ui.Errorf("%v", err)
+		return exitErr, true
+	}
 }
 
 func shellName() string {

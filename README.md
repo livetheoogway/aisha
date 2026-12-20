@@ -4,6 +4,8 @@
 
 AIShA turns plain-English intent into shell commands, right on your prompt.
 
+![AIShA demo](res/demo.gif)
+
 ```
 $ aisha show me the diff from this branch to develop
   ⟶ git diff develop...HEAD
@@ -18,7 +20,7 @@ $ aisha whats the largest file in this directory
 - **Multiple options.** Pick with ↑/↓.
 - **Risk aware.** Destructive commands get a badge and need confirmation.
 - **Any OpenAI-compatible endpoint.** OpenAI, OpenRouter, Groq, Ollama, LM Studio, internal gateways.
-- **Context aware.** Knows your OS, shell, installed tools, git branch/status and recent commands (secrets redacted). Never reads file contents.
+- **Context aware.** Knows your OS, shell, installed tools, git branch/status and recent commands (secrets redacted).
 
 Supports zsh on macOS and Linux. Coming: bash/fish, read-only agent for file-aware requests, Anthropic/opencode/ACP backends.
 

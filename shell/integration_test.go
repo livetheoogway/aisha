@@ -132,7 +132,7 @@ func start(t *testing.T, shell string) *term {
 		if err := os.WriteFile(filepath.Join(home, ".zshrc"), []byte(rc), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		cmd = exec.Command(path, "-i")
+		cmd = exec.Command(path, "-d", "-i") // -d: skip /etc rc files (Ubuntu runs compinit)
 	case "bash":
 		rc := filepath.Join(home, "rc")
 		if err := os.WriteFile(rc, []byte("PS1='$ '\neval \"$(aisha init bash)\"\n"), 0o644); err != nil {

@@ -22,7 +22,8 @@ $ aisha whats the largest file in this directory
 - **Any OpenAI-compatible endpoint.** OpenAI, OpenRouter, Groq, Ollama, LM Studio, internal gateways.
 - **Context aware.** Knows your OS, shell, installed tools, git branch/status and recent commands (secrets redacted).
 
-Supports zsh on macOS and Linux. Coming: bash/fish, read-only agent for file-aware requests, Anthropic/opencode/ACP backends.
+Supports zsh on macOS and Linux. Coming: bash/fish, read-only agent for file-aware requests, Anthropic/opencode/ACP
+backends.
 
 ## Install
 
@@ -46,7 +47,7 @@ Or with Go 1.24+:
 go install github.com/livetheoogway/aisha/cmd/aisha@latest
 ```
 
-Then:
+## Setup
 
 ```sh
 aisha setup      # provider, model, API key, ~/.zshrc
@@ -75,15 +76,15 @@ Nothing is ever executed.
 
 `aisha setup` writes `~/.config/aisha/config.toml`. Env vars override it:
 
-| Env                         | Purpose                                            |
-|-----------------------------|----------------------------------------------------|
-| `AISHA_API_KEY`             | API key (else `OPENAI_API_KEY`, else keychain)     |
-| `AISHA_BASE_URL`            | any OpenAI-compatible endpoint                     |
-| `AISHA_MODEL`               | model name                                         |
-| `AISHA_HOTKEY`              | widget key, set before `eval` (default `^ `)       |
-| `AISHA_NO_ANIM`, `NO_COLOR` | static, uncoloured spinner                         |
+| Env                         | Purpose                                                                     |
+|-----------------------------|-----------------------------------------------------------------------------|
+| `AISHA_API_KEY`             | API key (else `OPENAI_API_KEY`, else keychain)                              |
+| `AISHA_BASE_URL`            | any OpenAI-compatible endpoint                                              |
+| `AISHA_MODEL`               | model name                                                                  |
+| `AISHA_HOTKEY`              | widget key, set before `eval` (default `^ `)                                |
+| `AISHA_NO_ANIM`, `NO_COLOR` | static, uncoloured spinner                                                  |
 | `AISHA_CA_FILE`             | PEM roots for TLS (`ca_file` in config), see [TLS](#tls-internal-endpoints) |
-| `AISHA_NO_DAEMON`           | run in-process, no background daemon               |
+| `AISHA_NO_DAEMON`           | run in-process, no background daemon                                        |
 
 ## How it works
 
@@ -125,11 +126,11 @@ security find-certificate -a -p /Library/Keychains/System.keychain \
   /System/Library/Keychains/SystemRootCertificates.keychain > ~/.config/aisha/ca.pem
 ```
 
-Then either add to `~/.config/aisha/config.toml`:
+Then either add to `~/.config/aisha/config.toml` (remember to replace `{USER}` with your username):
 
 ```toml
 [fast]
-ca_file = "/Users/you/.config/aisha/ca.pem"
+ca_file = "/Users/{USER}/.config/aisha/ca.pem"
 ```
 
 or `export AISHA_CA_FILE=~/.config/aisha/ca.pem`.

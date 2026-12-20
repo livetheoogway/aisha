@@ -76,3 +76,24 @@ func TestHighRiskNeedsConfirmation(t *testing.T) {
 		t.Fatalf("--yes: code=%d out=%q", code, out)
 	}
 }
+
+func TestShellSetup(t *testing.T) {
+	t.Setenv("HOME", "/h")
+	t.Setenv("ZDOTDIR", "")
+	t.Setenv("XDG_CONFIG_HOME", "/h/.config")
+	for sh, want := range map[string]string{
+		"zsh":  "/h/.zshrc",
+		"fish": "/h/.config/fish/conf.d/aisha.fish",
+	} {
+		rc, line, ok := shellSetup(sh)
+		if !ok || rc != want || !strings.Contains(line, "aisha init "+sh) {
+			t.Errorf("%s: %q %q %v", sh, rc, line, ok)
+		}
+	}
+	if rc, _, ok := shellSetup("bash"); !ok || !strings.HasPrefix(rc, "/h/.bash") {
+		t.Errorf("bash: %q", rc)
+	}
+	if _, _, ok := shellSetup("tcsh"); ok {
+		t.Error("tcsh should be unsupported")
+	}
+}

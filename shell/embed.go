@@ -14,7 +14,7 @@ var scripts embed.FS
 func Script(name, socket string) (string, error) {
 	b, err := scripts.ReadFile("aisha." + name)
 	if err != nil {
-		return "", fmt.Errorf("unsupported shell %q (supported: zsh)", name)
+		return "", fmt.Errorf("unsupported shell %q (supported: zsh, bash, fish)", name)
 	}
 	return strings.ReplaceAll(string(b), "__AISHA_SOCK__", quote(socket)), nil
 }

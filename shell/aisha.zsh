@@ -36,6 +36,7 @@ bindkey "${AISHA_HOTKEY:-^ }" _aisha_widget
 
 # History hook: fire-and-forget to the daemon via zsocket (no fork).
 # Skips `ai …`, commands with a leading space, and HISTORY_IGNORE matches.
+# Falls back to `aisha record` (forks) when the daemon is not running.
 if zmodload zsh/net/socket 2>/dev/null; then
   typeset -g _aisha_last=
   _aisha_preexec() { _aisha_last=$1 }
@@ -45,7 +46,8 @@ if zmodload zsh/net/socket 2>/dev/null; then
     [[ -z $c || $c == ' '* || $c == (ai|aisha|_aisha_ai)(| *) ]] && return
     [[ -n $HISTORY_IGNORE && $c == ${~HISTORY_IGNORE} ]] && return
     if ! zsocket $_AISHA_SOCK 2>/dev/null; then
-      command aisha daemon >/dev/null 2>&1 &!
+      # Daemon down: record via the CLI, which starts it.
+      command aisha record --exit $ex --cwd "$PWD" -- "$c" >/dev/null 2>&1 &!
       return
     fi
     local fd=$REPLY q=$PWD

@@ -22,7 +22,7 @@ $ aisha whats the largest file in this directory
 - **Any OpenAI-compatible endpoint.** OpenAI, OpenRouter, Groq, Ollama, LM Studio, internal gateways.
 - **Context aware.** Knows your OS, shell, installed tools, git branch/status and recent commands (secrets redacted).
 
-Supports zsh on macOS and Linux. Coming: bash/fish, read-only agent for file-aware requests, Anthropic/opencode/ACP
+Supports zsh, bash and fish on macOS and Linux. Coming: read-only agent for file-aware requests, Anthropic/opencode/ACP
 backends.
 
 ## Install
@@ -50,8 +50,8 @@ go install github.com/livetheoogway/aisha/cmd/aisha@latest
 ## Setup
 
 ```sh
-aisha setup      # provider, model, API key, ~/.zshrc
-exec zsh
+aisha setup      # provider, model, API key, shell rc
+exec $SHELL
 ```
 
 The API key goes in the OS keychain, else `~/.config/aisha/credentials` (0600). `AISHA_API_KEY` overrides.
@@ -65,6 +65,15 @@ ai                                # prompt for a request
 ```
 
 Or type a request and press **Ctrl+Space** to replace it with a command. Esc / Ctrl+C cancels.
+
+| Shell | `ai <text>` | Ctrl+Space |
+|---|---|---|
+| zsh | fills the next prompt | replaces the line |
+| fish | fills the next prompt | replaces the line |
+| bash | adds to history (press ↑) | replaces the line (bash 4+; macOS ships 3.2, use `brew install bash`) |
+
+Manual setup: `eval "$(aisha init zsh)"` / `eval "$(aisha init bash)"` in your rc, or `aisha init fish | source` in `~/.config/fish/config.fish`.
+In fish, quote wildcards (`ai 'find *.log'`); zsh and bash don't need it.
 
 - Multiple options: picker (↑/↓ or 1–9, Enter).
 - Ambiguous: up to 2 clarifying questions.
@@ -81,7 +90,7 @@ Nothing is ever executed.
 | `AISHA_API_KEY`             | API key (else `OPENAI_API_KEY`, else keychain)                              |
 | `AISHA_BASE_URL`            | any OpenAI-compatible endpoint                                              |
 | `AISHA_MODEL`               | model name                                                                  |
-| `AISHA_HOTKEY`              | widget key, set before `eval` (default `^ `)                                |
+| `AISHA_HOTKEY`              | widget key, set before init (zsh `^ `, bash `\C-@`, fish `ctrl-space`)    |
 | `AISHA_NO_ANIM`, `NO_COLOR` | static, uncoloured spinner                                                  |
 | `AISHA_CA_FILE`             | PEM roots for TLS (`ca_file` in config), see [TLS](#tls-internal-endpoints) |
 | `AISHA_NO_DAEMON`           | run in-process, no background daemon                                        |
@@ -97,7 +106,7 @@ Per request, the daemon:
 3. Rates risk (classifier can raise the model's rating, never lower it).
 4. Returns commands or a question.
 
-It also stores history sent by the zsh hook (skips ` cmd`, `ai …`, `HISTORY_IGNORE`). It never runs commands.
+It also stores history sent by the shell hook (skips ` cmd`, `ai …`, `HISTORY_IGNORE`). It never runs commands.
 
 - Auto-starts on first use; exits after 30 min idle (`[daemon] idle_timeout`).
 - Restarts itself when the binary changes.

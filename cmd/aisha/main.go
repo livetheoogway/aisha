@@ -48,6 +48,8 @@ func run(args []string) int {
 		return daemonCmd(args[1:])
 	case "setup":
 		return setup()
+	case "record":
+		return record(args[1:])
 	case "version", "--version", "-v":
 		fmt.Println(version.Version)
 		return exitOK
@@ -71,7 +73,7 @@ func usage() {
   <text>, ask <text>         print a shell command for <text>
   ask --all <text>           print every proposal with risk and reason
   ask --yes <text>           skip the high-risk confirmation
-  init <shell>               print shell integration (zsh)
+  init <shell>               print shell integration (zsh, bash, fish)
   daemon [run|stop|status]   manage the background daemon
   version                    print version
 
@@ -81,7 +83,7 @@ env overrides: AISHA_API_KEY, AISHA_BASE_URL, AISHA_MODEL, AISHA_NO_ANIM, NO_COL
 
 func initShell(args []string) int {
 	if len(args) != 1 {
-		fmt.Fprintln(os.Stderr, "usage: aisha init zsh")
+		fmt.Fprintln(os.Stderr, "usage: aisha init zsh|bash|fish")
 		return exitUsage
 	}
 	s, err := shell.Script(args[0], config.Socket())
@@ -214,6 +216,33 @@ func askFailed(ctx context.Context, ui *tty.UI, err error) (int, bool) {
 		ui.Errorf("%v", err)
 		return exitErr, true
 	}
+}
+
+// record stores one executed command; used by the bash and fish hooks.
+func record(args []string) int {
+	fs := flag.NewFlagSet("record", flag.ContinueOnError)
+	exit := fs.Int("exit", 0, "exit status")
+	cwd := fs.String("cwd", "", "working directory")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	cmd := strings.TrimSpace(strings.Join(fs.Args(), " "))
+	if cmd == "" {
+		return exitOK
+	}
+	conn, err := client.Connect(true)
+	if err != nil {
+		return exitErr
+	}
+	defer conn.Close()
+	err = ipc.NewEncoder(conn).Send(ipc.Msg{
+		Type: ipc.TypeRecord, Cmd: cmd, Exit: *exit, Cwd: *cwd,
+		Session: os.Getenv("AISHA_SESSION"), TS: time.Now().Unix(),
+	})
+	if err != nil {
+		return exitErr
+	}
+	return exitOK
 }
 
 func shellName() string {

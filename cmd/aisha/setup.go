@@ -103,16 +103,22 @@ func setup() int {
 		fmt.Fprintln(w.out, "ok →", cmd)
 	}
 
-	rc := rcFile()
-	line := `eval "$(aisha init zsh)"`
-	if b, _ := os.ReadFile(rc); strings.Contains(string(b), "aisha init zsh") {
+	sh := shellName()
+	rc, line, ok := shellSetup(sh)
+	if !ok {
+		fmt.Fprintf(w.out, "Shell %q is not supported (zsh, bash, fish).\n", sh)
+	} else if b, _ := os.ReadFile(rc); strings.Contains(string(b), "aisha init "+sh) {
 		fmt.Fprintln(w.out, "Shell already set up in", rc)
 	} else if w.yes("Add AIShA to " + rc + "?") {
+		if err := os.MkdirAll(filepath.Dir(rc), 0o755); err != nil {
+			fmt.Fprintln(os.Stderr, "aisha:", err)
+			return exitErr
+		}
 		if err := appendLine(rc, "\n"+line+"\n"); err != nil {
 			fmt.Fprintln(os.Stderr, "aisha:", err)
 			return exitErr
 		}
-		fmt.Fprintln(w.out, "Added. Run: exec zsh")
+		fmt.Fprintln(w.out, "Added. Run: exec", sh)
 	} else {
 		fmt.Fprintf(w.out, "Add this to %s yourself:\n  %s\n", rc, line)
 	}
@@ -136,7 +142,7 @@ func testAsk(cfg config.Config) (string, error) {
 	cwd, _ := os.Getwd()
 	var cmd string
 	var err error
-	s.Ask(ctx, ipc.Msg{Query: "list files", Shell: "zsh", OS: runtime.GOOS, Cwd: cwd}, func(m ipc.Msg) {
+	s.Ask(ctx, ipc.Msg{Query: "list files", Shell: shellName(), OS: runtime.GOOS, Cwd: cwd}, func(m ipc.Msg) {
 		switch m.Type {
 		case ipc.TypeError:
 			err = errors.New(m.Message)
@@ -147,12 +153,26 @@ func testAsk(cfg config.Config) (string, error) {
 	return cmd, err
 }
 
-func rcFile() string {
-	dir := os.Getenv("ZDOTDIR")
-	if dir == "" {
-		dir, _ = os.UserHomeDir()
+// shellSetup returns the rc file and init line for a shell.
+func shellSetup(sh string) (rc, line string, ok bool) {
+	home, _ := os.UserHomeDir()
+	switch sh {
+	case "zsh":
+		dir := os.Getenv("ZDOTDIR")
+		if dir == "" {
+			dir = home
+		}
+		return filepath.Join(dir, ".zshrc"), `eval "$(aisha init zsh)"`, true
+	case "bash":
+		rc := filepath.Join(home, ".bashrc")
+		if runtime.GOOS == "darwin" {
+			rc = filepath.Join(home, ".bash_profile") // macOS terminals start login shells
+		}
+		return rc, `eval "$(aisha init bash)"`, true
+	case "fish":
+		return filepath.Join(filepath.Dir(config.Dir()), "fish", "conf.d", "aisha.fish"), "aisha init fish | source", true
 	}
-	return filepath.Join(dir, ".zshrc")
+	return "", "", false
 }
 
 func appendLine(path, s string) error {

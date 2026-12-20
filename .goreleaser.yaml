@@ -21,3 +21,22 @@ changelog:
   sort: asc
   filters:
     exclude: ["^docs:", "^test:", "^README"]
+brews:
+  - name: aisha
+    repository:
+      owner: livetheoogway
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    commit_author:
+      name: Tushar Naik
+      email: tushar.knaik@gmail.com
+    commit_msg_template: "aisha {{ .Tag }}"
+    homepage: https://github.com/livetheoogway/aisha
+    description: Turns plain-English intent into shell commands, typed into your prompt
+    license: MIT
+    install: |
+      bin.install "aisha"
+    caveats: |
+      Run `aisha setup` to configure your provider and shell, then restart zsh.
+    test: |
+      assert_match version.to_s, shell_output("#{bin}/aisha version")

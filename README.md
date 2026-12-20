@@ -26,7 +26,11 @@ Supports zsh on macOS and Linux. Coming: bash/fish, read-only agent for file-awa
 
 ## Install
 
-Binary ([releases](https://github.com/livetheoogway/aisha/releases)):
+```sh
+brew install livetheoogway/tap/aisha
+```
+
+Or binary ([releases](https://github.com/livetheoogway/aisha/releases)):
 
 ```sh
 os=$(uname -s | tr A-Z a-z); arch=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')

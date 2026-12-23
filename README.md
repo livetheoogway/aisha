@@ -1,4 +1,4 @@
-# AIShA - AI Shell Agent
+# AIShA - AI Shell Assistant
 
 > Seldom feel shell dumb.
 

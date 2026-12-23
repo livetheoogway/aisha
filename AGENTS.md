@@ -1,4 +1,4 @@
-# AGENTS.md — AIShA (AI Shell Agent)
+# AGENTS.md — AIShA (AI Shell Assistant)
 
 ## What this is
 
